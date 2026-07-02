@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bible — Task Scheduler</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --panel:#151b23;
+    --border:#26303b;
+    --text:#e6edf3;
+    --muted:#8b98a5;
+    --accent:#5ee6a8;
+    --danger:#f2545b;
+    --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:var(--mono); font-size:14px;
+    min-height:100vh;
+  }
+  header{
+    padding:20px 32px; border-bottom:1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  header h1{ font-size:16px; margin:0; letter-spacing:0.5px; }
+  header h1 span{ color:var(--accent); }
+  #userbar{ font-size:12px; color:var(--muted); display:flex; gap:12px; align-items:center; }
+  #userbar button{ background:none; border:1px solid var(--border); color:var(--muted); padding:4px 10px; cursor:pointer; border-radius:4px; font-family:var(--mono); font-size:12px; }
+  #userbar button:hover{ border-color:var(--danger); color:var(--danger); }
+
+  main{ max-width:760px; margin:0 auto; padding:32px 20px; }
+
+  /* auth screen */
+  .authbox{ max-width:360px; margin:60px auto; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:28px; }
+  .authbox h2{ margin-top:0; font-size:15px; color:var(--muted); font-weight:normal; }
+  .tabs{ display:flex; gap:0; margin-bottom:20px; border-bottom:1px solid var(--border); }
+  .tabs button{ flex:1; background:none; border:none; color:var(--muted); padding:8px; cursor:pointer; font-family:var(--mono); border-bottom:2px solid transparent; }
+  .tabs button.active{ color:var(--accent); border-bottom-color:var(--accent); }
+  input, select, textarea{
+    width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text);
+    padding:9px 10px; border-radius:4px; font-family:var(--mono); font-size:13px; margin-bottom:10px;
+  }
+  input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--accent); }
+  label{ font-size:11px; color:var(--muted); display:block; margin-bottom:4px; }
+  button.primary{
+    width:100%; background:var(--accent); color:#03170e; border:none; padding:10px; border-radius:4px;
+    font-family:var(--mono); font-weight:bold; cursor:pointer; font-size:13px;
+  }
+  button.primary:hover{ opacity:0.9; }
+  .errmsg{ color:var(--danger); font-size:12px; margin-top:8px; min-height:14px; }
+  .hint{ font-size:11px; color:var(--muted); margin-top:14px; line-height:1.5; }
+
+  /* dashboard */
+  .toolbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  .toolbar h2{ font-size:14px; color:var(--muted); font-weight:normal; margin:0; }
+  #newTaskBtn{ background:var(--accent); color:#03170e; border:none; padding:7px 14px; border-radius:4px; font-family:var(--mono); font-weight:bold; cursor:pointer; font-size:12px; }
+
+  .filters{ display:flex; gap:8px; margin-bottom:16px; }
+  .filters button{ background:var(--panel); border:1px solid var(--border); color:var(--muted); padding:5px 12px; border-radius:4px; cursor:pointer; font-family:var(--mono); font-size:12px; }
+  .filters button.active{ color:var(--accent); border-color:var(--accent); }
+
+  .task{
+    background:var(--panel); border:1px solid var(--border); border-radius:6px;
+    padding:14px 16px; margin-bottom:10px;
+  }
+  .task.done{ opacity:0.5; }
+  .task-top{ display:flex; justify-content:space-between; align-items:start; gap:10px; }
+  .task-title{ font-weight:bold; font-size:13px; }
+  .task.done .task-title{ text-decoration:line-through; }
+  .badge{ font-size:10px; padding:2px 7px; border-radius:10px; border:1px solid var(--border); color:var(--muted); text-transform:uppercase; }
+  .badge.high{ color:var(--danger); border-color:var(--danger); }
+  .badge.medium{ color:#e3b341; border-color:#e3b341; }
+  .badge.low{ color:var(--accent); border-color:var(--accent); }
+  .task-meta{ font-size:11px; color:var(--muted); margin-top:6px; }
+  .task-actions{ display:flex; gap:6px; margin-top:10px; }
+  .task-actions button{
+    background:none; border:1px solid var(--border); color:var(--muted); padding:4px 9px;
+    border-radius:4px; cursor:pointer; font-family:var(--mono); font-size:11px;
+  }
+  .task-actions button:hover{ border-color:var(--accent); color:var(--accent); }
+  .task-actions button.del:hover{ border-color:var(--danger); color:var(--danger); }
+
+  .empty{ text-align:center; color:var(--muted); padding:50px 0; font-size:13px; }
+
+  .modal-bg{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6);
+    align-items:center; justify-content:center; z-index:10;
+  }
+  .modal-bg.open{ display:flex; }
+  .modal{ background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:24px; width:360px; }
+  .modal h3{ margin-top:0; font-size:14px; color:var(--muted); font-weight:normal; }
+  .row2{ display:flex; gap:10px; }
+  .modal-actions{ display:flex; gap:8px; margin-top:6px; }
+  .modal-actions button.cancel{ flex:1; background:none; border:1px solid var(--border); color:var(--muted); padding:9px; border-radius:4px; cursor:pointer; font-family:var(--mono); }
+  .modal-actions button.save{ flex:1; background:var(--accent); color:#03170e; border:none; padding:9px; border-radius:4px; cursor:pointer; font-family:var(--mono); font-weight:bold; }
+
+  #adminPanel{ margin-top:36px; border-top:1px dashed var(--border); padding-top:20px; }
+  #adminPanel h2{ font-size:13px; color:#e3b341; }
+  .admin-row{ font-size:11px; color:var(--muted); padding:6px 0; border-bottom:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>bible<span>://</span>tasks</h1>
+  <div id="userbar" style="display:none">
+    <span id="whoami"></span>
+    <button onclick="logout()">logout</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- AUTH -->
+  <div class="authbox" id="authbox">
+    <div class="tabs">
+      <button class="active" id="tabLogin" onclick="switchTab('login')">login</button>
+      <button id="tabRegister" onclick="switchTab('register')">register</button>
+    </div>
+
+    <div id="loginForm">
+      <label>username</label>
+      <input id="loginUser" placeholder="zivot">
+      <label>password</label>
+      <input id="loginPass" type="password" placeholder="••••••••">
+      <button class="primary" onclick="login()">sign in</button>
+    </div>
+
+    <div id="registerForm" style="display:none">
+      <label>username</label>
+      <input id="regUser" placeholder="min 3 chars">
+      <label>password</label>
+      <input id="regPass" type="password" placeholder="min 6 chars">
+      <label>admin secret (optional)</label>
+      <input id="regSecret" placeholder="leave blank for a normal account">
+      <button class="primary" onclick="register()">create account</button>
+      <div class="hint">Leave the admin secret blank unless you were given one — it's what unlocks the admin view below.</div>
+    </div>
+
+    <div class="errmsg" id="authErr"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" style="display:none">
+    <div class="toolbar">
+      <h2 id="taskCount">tasks</h2>
+      <button id="newTaskBtn" onclick="openModal()">+ new task</button>
+    </div>
+
+    <div class="filters">
+      <button class="active" data-f="active" onclick="setFilter('active')">active</button>
+      <button data-f="completed" onclick="setFilter('completed')">completed</button>
+      <button data-f="all" onclick="setFilter('all')">all</button>
+    </div>
+
+    <div id="taskList"></div>
+
+    <div id="adminPanel" style="display:none">
+      <h2>⚠ admin — all users' tasks</h2>
+      <div id="adminTasks"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle">new task</h3>
+    <label>title</label>
+    <input id="fTitle">
+    <label>description</label>
+    <textarea id="fDesc" rows="2"></textarea>
+    <div class="row2">
+      <div style="flex:1">
+        <label>priority</label>
+        <select id="fPriority"><option>low</option><option selected>medium</option><option>high</option></select>
+      </div>
+      <div style="flex:1">
+        <label>difficulty</label>
+        <select id="fDifficulty"><option>easy</option><option selected>medium</option><option>hard</option></select>
+      </div>
+    </div>
+    <label>start time</label>
+    <input id="fStart" type="datetime-local">
+    <label>duration (minutes)</label>
+    <input id="fDuration" type="number" value="60">
+    <div class="errmsg" id="modalErr"></div>
+    <div class="modal-actions">
+      <button class="cancel" onclick="closeModal()">cancel</button>
+      <button class="save" onclick="saveTask()">save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "http://127.0.0.1:8000/api/v1";
+let token = null, role = null, username = null, editingId = null, filter = "active";
+
+function switchTab(tab){
+  document.getElementById('tabLogin').classList.toggle('active', tab==='login');
+  document.getElementById('tabRegister').classList.toggle('active', tab==='register');
+  document.getElementById('loginForm').style.display = tab==='login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab==='register' ? 'block' : 'none';
+  document.getElementById('authErr').textContent = '';
+}
+
+async function register(){
+  const u = document.getElementById('regUser').value.trim();
+  const p = document.getElementById('regPass').value;
+  const secret = document.getElementById('regSecret').value.trim();
+  const body = { username: u, password: p };
+  if (secret) body.admin_secret = secret;
+  try{
+    const res = await fetch(`${API}/auth/register`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.detail || 'registration failed');
+    onAuthed(data.access_token, data.role, u);
+  }catch(e){ document.getElementById('authErr').textContent = e.message; }
+}
+
+async function login(){
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  try{
+    const res = await fetch(`${API}/auth/login`, {
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({ username:u, password:p })
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.detail || 'login failed');
+    onAuthed(data.access_token, data.role, u);
+  }catch(e){ document.getElementById('authErr').textContent = e.message; }
+}
+
+function onAuthed(tok, r, u){
+  token = tok; role = r; username = u;
+  document.getElementById('authbox').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('userbar').style.display = 'flex';
+  document.getElementById('whoami').textContent = `${username} · ${role}`;
+  if(role === 'admin'){
+    document.getElementById('adminPanel').style.display = 'block';
+    loadAdminTasks();
+  }
+  loadTasks();
+}
+
+function logout(){
+  token = null; role = null; username = null;
+  document.getElementById('authbox').style.display = 'block';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('userbar').style.display = 'none';
+  document.getElementById('adminPanel').style.display = 'none';
+}
+
+function authHeaders(){ return { 'Authorization': `Bearer ${token}` }; }
+
+function setFilter(f){
+  filter = f;
+  document.querySelectorAll('.filters button').forEach(b=>b.classList.toggle('active', b.dataset.f===f));
+  loadTasks();
+}
+
+async function loadTasks(){
+  let url = `${API}/tasks/`;
+  if(filter === 'completed') url += '?completed=true';
+  if(filter === 'all') url += '?all=true';
+  const res = await fetch(url, { headers: authHeaders() });
+  const tasks = await res.json();
+  renderTasks(tasks);
+}
+
+function renderTasks(tasks){
+  const list = document.getElementById('taskList');
+  document.getElementById('taskCount').textContent = `tasks (${tasks.length})`;
+  if(tasks.length === 0){
+    list.innerHTML = `<div class="empty">nothing here — add a task to get started</div>`;
+    return;
+  }
+  list.innerHTML = tasks.map(t => `
+    <div class="task ${t.is_completed ? 'done' : ''}">
+      <div class="task-top">
+        <div class="task-title">${escapeHtml(t.title)}</div>
+        <span class="badge ${t.priority}">${t.priority}</span>
+      </div>
+      <div class="task-meta">${new Date(t.start_time).toLocaleString()} · ${t.duration}min · ${t.difficulty}</div>
+      <div class="task-actions">
+        ${t.is_completed
+          ? `<button onclick="toggleComplete('${t.id}', false)">mark incomplete</button>`
+          : `<button onclick="toggleComplete('${t.id}', true)">mark done</button>`}
+        <button onclick="editTask('${t.id}')">edit</button>
+        <button class="del" onclick="deleteTask('${t.id}')">delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function toggleComplete(id, complete){
+  await fetch(`${API}/tasks/${id}/${complete ? 'complete' : 'incomplete'}`, { method:'PATCH', headers: authHeaders() });
+  loadTasks();
+}
+
+async function deleteTask(id){
+  await fetch(`${API}/tasks/${id}`, { method:'DELETE', headers: authHeaders() });
+  loadTasks();
+}
+
+let cachedTasks = [];
+async function editTask(id){
+  const res = await fetch(`${API}/tasks/${id}`, { headers: authHeaders() });
+  const t = await res.json();
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'edit task';
+  document.getElementById('fTitle').value = t.title;
+  document.getElementById('fDesc').value = t.description || '';
+  document.getElementById('fPriority').value = t.priority;
+  document.getElementById('fDifficulty').value = t.difficulty;
+  document.getElementById('fStart').value = t.start_time.slice(0,16);
+  document.getElementById('fDuration').value = t.duration;
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function openModal(){
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'new task';
+  document.getElementById('fTitle').value = '';
+  document.getElementById('fDesc').value = '';
+  document.getElementById('fPriority').value = 'medium';
+  document.getElementById('fDifficulty').value = 'medium';
+  document.getElementById('fStart').value = new Date().toISOString().slice(0,16);
+  document.getElementById('fDuration').value = 60;
+  document.getElementById('modalErr').textContent = '';
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('modalBg').classList.remove('open'); }
+
+async function saveTask(){
+  const body = {
+    title: document.getElementById('fTitle').value.trim(),
+    description: document.getElementById('fDesc').value.trim() || null,
+    priority: document.getElementById('fPriority').value,
+    difficulty: document.getElementById('fDifficulty').value,
+    start_time: document.getElementById('fStart').value,
+    duration: parseInt(document.getElementById('fDuration').value, 10)
+  };
+  if(!body.title){ document.getElementById('modalErr').textContent = 'title is required'; return; }
+
+  try{
+    const url = editingId ? `${API}/tasks/${editingId}` : `${API}/tasks/`;
+    const method = editingId ? 'PUT' : 'POST';
+    const res = await fetch(url, { method, headers: {...authHeaders(), 'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.detail || 'save failed');
+    closeModal();
+    loadTasks();
+    if(role === 'admin') loadAdminTasks();
+  }catch(e){ document.getElementById('modalErr').textContent = e.message; }
+}
+
+async function loadAdminTasks(){
+  const res = await fetch(`${API}/admin/tasks`, { headers: authHeaders() });
+  if(!res.ok) return;
+  const tasks = await res.json();
+  const el = document.getElementById('adminTasks');
+  el.innerHTML = tasks.length === 0
+    ? `<div class="empty">no tasks across any user yet</div>`
+    : tasks.map(t => `<div class="admin-row">user ${t.user_id.slice(0,8)}… — ${escapeHtml(t.title)} (${t.priority}, ${t.is_completed ? 'done' : 'pending'})</div>`).join('');
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+</script>
+</body>
+</html>
